@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chargebee Revenue Report</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #13161d;
+    --surface2: #1a1e28;
+    --border: #252a38;
+    --accent: #4fffb0;
+    --accent2: #4f9fff;
+    --warn: #ffb74f;
+    --danger: #ff5f6d;
+    --text: #e8ecf4;
+    --muted: #6b748a;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* Top bar */
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .logo span { color: var(--muted); }
+
+  .api-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .api-input {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 7px 12px;
+    border-radius: 6px;
+    width: 280px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .api-input:focus { border-color: var(--accent); }
+  .api-input::placeholder { color: var(--muted); }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: background 0.3s;
+  }
+  .status-dot.connected { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+
+  /* Main layout */
+  .main { max-width: 1100px; margin: 0 auto; padding: 32px 24px 60px; }
+
+  /* Header */
+  .header { margin-bottom: 28px; }
+  .header h1 {
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin-bottom: 4px;
+  }
+  .header p { color: var(--muted); font-size: 14px; }
+
+  /* Period selector */
+  .period-bar {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    width: fit-content;
+    margin-bottom: 28px;
+  }
+
+  .period-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    padding: 9px 18px;
+    cursor: pointer;
+    transition: all 0.15s;
+    border-right: 1px solid var(--border);
+  }
+  .period-btn:last-child { border-right: none; }
+  .period-btn:hover { color: var(--text); background: var(--surface2); }
+  .period-btn.active {
+    color: var(--accent);
+    background: rgba(79, 255, 176, 0.07);
+  }
+
+  /* Run button */
+  .run-btn {
+    background: var(--accent);
+    color: #0d0f14;
+    border: none;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 9px 20px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+    margin-bottom: 28px;
+  }
+  .run-btn:hover { background: #6affc4; transform: translateY(-1px); }
+  .run-btn:active { transform: translateY(0); }
+  .run-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .controls-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+  }
+
+  /* Stat cards */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 22px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .card:hover { border-color: #353a4a; }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .card.green::before { background: var(--accent); }
+  .card.blue::before { background: var(--accent2); }
+  .card.yellow::before { background: var(--warn); }
+  .card.red::before { background: var(--danger); }
+
+  .card-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+
+  .card-value {
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin-bottom: 4px;
+    font-family: var(--mono);
+  }
+  .card.green .card-value { color: var(--accent); }
+  .card.blue .card-value { color: var(--accent2); }
+  .card.yellow .card-value { color: var(--warn); }
+  .card.red .card-value { color: var(--danger); }
+
+  .card-sub {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  /* Tables */
+  .section { margin-bottom: 36px; }
+  .section-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead { background: var(--surface2); }
+  th {
+    text-align: left;
+    padding: 10px 16px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 400;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 11px 16px;
+    border-bottom: 1px solid rgba(37,42,56,0.5);
+    color: var(--text);
+    font-size: 13px;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.015); }
+
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .text-right { text-align: right; }
+
+  .badge {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    padding: 2px 8px;
+    border-radius: 4px;
+    text-transform: uppercase;
+  }
+  .badge-paid { background: rgba(79,255,176,0.1); color: var(--accent); }
+  .badge-posted { background: rgba(79,159,255,0.1); color: var(--accent2); }
+  .badge-pending { background: rgba(255,183,79,0.1); color: var(--warn); }
+  .badge-voided { background: rgba(107,116,138,0.15); color: var(--muted); }
+  .badge-dunning { background: rgba(255,95,109,0.1); color: var(--danger); }
+  .badge-not_paid { background: rgba(255,95,109,0.1); color: var(--danger); }
+
+  /* Loading */
+  .loading-overlay {
+    display: none;
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+  .loading-overlay.visible { display: block; }
+
+  .spinner {
+    display: inline-block;
+    width: 20px; height: 20px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    margin-bottom: 12px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Empty / error */
+  .empty {
+    text-align: center;
+    padding: 40px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .error-banner {
+    background: rgba(255,95,109,0.08);
+    border: 1px solid rgba(255,95,109,0.25);
+    border-radius: 8px;
+    padding: 14px 18px;
+    color: var(--danger);
+    font-family: var(--mono);
+    font-size: 12px;
+    margin-bottom: 24px;
+    display: none;
+  }
+  .error-banner.visible { display: block; }
+
+  .timestamp {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    text-align: right;
+    margin-top: -20px;
+    margin-bottom: 28px;
+  }
+
+  /* Responsive */
+  @media (max-width: 640px) {
+    .topbar { padding: 12px 16px; flex-wrap: wrap; gap: 10px; }
+    .api-input { width: 200px; }
+    .main { padding: 20px 14px 40px; }
+    .cards-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">Rose Rocket <span>/</span> Chargebee</div>
+  <div class="api-row">
+    <div class="status-dot" id="statusDot"></div>
+    <input class="api-input" id="apiKey" type="password" placeholder="Paste API key..." autocomplete="off">
+  </div>
+</div>
+
+<div class="main">
+  <div class="header">
+    <h1>Revenue & Collections</h1>
+    <p id="periodLabel">Select a period and run the report</p>
+  </div>
+
+  <div class="controls-row">
+    <div class="period-bar">
+      <button class="period-btn active" data-period="7">Last 7 days</button>
+      <button class="period-btn" data-period="30">Last 30 days</button>
+      <button class="period-btn" data-period="mtd">MTD</button>
+      <button class="period-btn" data-period="90">Last 90 days</button>
+    </div>
+    <button class="run-btn" id="runBtn" onclick="runReport()">▶ Run Report</button>
+  </div>
+
+  <div class="error-banner" id="errorBanner"></div>
+
+  <div class="loading-overlay" id="loading">
+    <div class="spinner"></div><br>Fetching Chargebee data…
+  </div>
+
+  <div id="reportOutput" style="display:none">
+    <div class="timestamp" id="timestamp"></div>
+
+    <!-- Summary cards -->
+    <div class="cards-grid">
+      <div class="card green">
+        <div class="card-label">Total Billed</div>
+        <div class="card-value" id="totalBilled">—</div>
+        <div class="card-sub" id="totalBilledCount">— invoices</div>
+      </div>
+      <div class="card blue">
+        <div class="card-label">Collected</div>
+        <div class="card-value" id="totalCollected">—</div>
+        <div class="card-sub" id="totalCollectedCount">— payments</div>
+      </div>
+      <div class="card yellow">
+        <div class="card-label">Outstanding</div>
+        <div class="card-value" id="totalOutstanding">—</div>
+        <div class="card-sub" id="totalOutstandingCount">— invoices</div>
+      </div>
+      <div class="card red">
+        <div class="card-label">Dunning / Failed</div>
+        <div class="card-value" id="totalDunning">—</div>
+        <div class="card-sub" id="totalDunningCount">— invoices</div>
+      </div>
+    </div>
+
+    <!-- Recent invoices -->
+    <div class="section">
+      <div class="section-title">Invoices raised in period</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Invoice #</th>
+              <th>Customer</th>
+              <th>Date</th>
+              <th>Status</th>
+              <th class="text-right">Amount</th>
+              <th class="text-right">Amount Due</th>
+            </tr>
+          </thead>
+          <tbody id="invoiceBody">
+            <tr><td colspan="6" class="empty">Run report to load data</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Payments -->
+    <div class="section">
+      <div class="section-title">Payments collected in period</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Transaction ID</th>
+              <th>Customer</th>
+              <th>Date</th>
+              <th>Type</th>
+              <th class="text-right">Amount</th>
+            </tr>
+          </thead>
+          <tbody id="paymentBody">
+            <tr><td colspan="5" class="empty">Run report to load data</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Dunning -->
+    <div class="section">
+      <div class="section-title">Outstanding & dunning invoices (all open)</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Invoice #</th>
+              <th>Customer</th>
+              <th>Due Date</th>
+              <th>Status</th>
+              <th class="text-right">Amount Due</th>
+            </tr>
+          </thead>
+          <tbody id="dunningBody">
+            <tr><td colspan="5" class="empty">Run report to load data</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SITE = 'roserocketinc.chargebee.com';
+let activePeriod = 7;
+
+// Period buttons
+document.querySelectorAll('.period-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activePeriod = btn.dataset.period;
+  });
+});
+
+// API key status
+document.getElementById('apiKey').addEventListener('input', function() {
+  document.getElementById('statusDot').className = 'status-dot' + (this.value.length > 10 ? ' connected' : '');
+});
+
+function getDateRange(period) {
+  const now = new Date();
+  let from;
+  if (period === 'mtd') {
+    from = new Date(now.getFullYear(), now.getMonth(), 1);
+  } else {
+    from = new Date(now);
+    from.setDate(now.getDate() - parseInt(period));
+  }
+  return {
+    from: Math.floor(from.getTime() / 1000),
+    to: Math.floor(now.getTime() / 1000),
+    label: period === 'mtd'
+      ? 'Month to date'
+      : `Last ${period} days`
+  };
+}
+
+function fmt(cents, currency = 'USD') {
+  if (cents == null) return '—';
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency', currency: currency || 'USD', minimumFractionDigits: 2
+  }).format(cents / 100);
+}
+
+function fmtDate(ts) {
+  if (!ts) return '—';
+  return new Date(ts * 1000).toLocaleDateString('en-CA'); // YYYY-MM-DD
+}
+
+function badgeHtml(status) {
+  const s = (status || '').toLowerCase().replace(/ /g, '_');
+  return `<span class="badge badge-${s}">${status || '—'}</span>`;
+}
+
+async function cbFetch(path, params = {}) {
+  const key = document.getElementById('apiKey').value.trim();
+  if (!key) throw new Error('No API key entered');
+
+  const url = new URL(`https://corsproxy.io/?url=https://${SITE}/api/v2${path}`);
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== null) url.searchParams.append(k, v);
+  });
+
+  const res = await fetch(url.toString(), {
+    headers: {
+      'Authorization': 'Basic ' + btoa(key + ':'),
+      'Accept': 'application/json'
+    }
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || `HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+// Paginate through all results
+async function fetchAll(path, listKey, params = {}) {
+  let results = [];
+  let offset = null;
+  do {
+    const p = { ...params, limit: 100 };
+    if (offset) p.offset = offset;
+    const data = await cbFetch(path, p);
+    const list = data.list || [];
+    results = results.concat(list.map(item => item[listKey]).filter(Boolean));
+    offset = data.next_offset || null;
+  } while (offset);
+  return results;
+}
+
+async function runReport() {
+  const key = document.getElementById('apiKey').value.trim();
+  if (!key) {
+    showError('Please enter your Chargebee API key in the top bar.');
+    return;
+  }
+
+  const { from, to, label } = getDateRange(activePeriod);
+  document.getElementById('periodLabel').textContent = `${label} — ${fmtDate(from)} to ${fmtDate(to)}`;
+
+  setLoading(true);
+  hideError();
+
+  try {
+    // 1. Invoices raised in period (by date)
+    const invoices = await fetchAll('/invoices', 'invoice', {
+      'sort_by[asc]': 'date',
+      'date[between]': `[${from},${to}]`,
+      limit: 100
+    });
+
+    // 2. Payments/transactions in period
+    const transactions = await fetchAll('/transactions', 'transaction', {
+      'sort_by[desc]': 'date',
+      'date[between]': `[${from},${to}]`,
+      type: 'payment',
+      status: 'success',
+      limit: 100
+    });
+
+    // 3. All open/dunning invoices (not date-filtered)
+    const openInvoices = await fetchAll('/invoices', 'invoice', {
+      'status[in]': '[not_paid,dunning,pending]',
+      'sort_by[desc]': 'date',
+      limit: 100
+    });
+
+    renderReport(invoices, transactions, openInvoices);
+    document.getElementById('statusDot').className = 'status-dot connected';
+
+  } catch (err) {
+    showError(`Error: ${err.message}. Check your API key and try again.`);
+    console.error(err);
+  } finally {
+    setLoading(false);
+  }
+}
+
+function renderReport(invoices, transactions, openInvoices) {
+  // --- Summary cards ---
+  const totalBilledCents = invoices.reduce((s, inv) => s + (inv.total || 0), 0);
+  const paidInvoices = invoices.filter(i => i.status === 'paid');
+  const collectedCents = transactions.reduce((s, t) => s + (t.amount || 0), 0);
+  const outstandingInvoices = openInvoices.filter(i => i.status === 'not_paid' || i.status === 'pending');
+  const dunningInvoices = openInvoices.filter(i => i.status === 'dunning');
+  const outstandingCents = outstandingInvoices.reduce((s, i) => s + (i.amount_due || 0), 0);
+  const dunningCents = dunningInvoices.reduce((s, i) => s + (i.amount_due || 0), 0);
+
+  document.getElementById('totalBilled').textContent = fmt(totalBilledCents);
+  document.getElementById('totalBilledCount').textContent = `${invoices.length} invoice${invoices.length !== 1 ? 's' : ''}`;
+  document.getElementById('totalCollected').textContent = fmt(collectedCents);
+  document.getElementById('totalCollectedCount').textContent = `${transactions.length} payment${transactions.length !== 1 ? 's' : ''}`;
+  document.getElementById('totalOutstanding').textContent = fmt(outstandingCents);
+  document.getElementById('totalOutstandingCount').textContent = `${outstandingInvoices.length} invoice${outstandingInvoices.length !== 1 ? 's' : ''}`;
+  document.getElementById('totalDunning').textContent = fmt(dunningCents);
+  document.getElementById('totalDunningCount').textContent = `${dunningInvoices.length} invoice${dunningInvoices.length !== 1 ? 's' : ''}`;
+
+  // --- Invoices table ---
+  const invBody = document.getElementById('invoiceBody');
+  if (invoices.length === 0) {
+    invBody.innerHTML = '<tr><td colspan="6" class="empty">No invoices in this period</td></tr>';
+  } else {
+    invBody.innerHTML = invoices.map(inv => `
+      <tr>
+        <td class="mono">${inv.id || '—'}</td>
+        <td>${escHtml(inv.billing_address?.first_name || inv.customer_id || '—')}</td>
+        <td class="mono">${fmtDate(inv.date)}</td>
+        <td>${badgeHtml(inv.status)}</td>
+        <td class="text-right mono">${fmt(inv.total, inv.currency_code)}</td>
+        <td class="text-right mono">${fmt(inv.amount_due, inv.currency_code)}</td>
+      </tr>
+    `).join('');
+  }
+
+  // --- Payments table ---
+  const payBody = document.getElementById('paymentBody');
+  if (transactions.length === 0) {
+    payBody.innerHTML = '<tr><td colspan="5" class="empty">No payments collected in this period</td></tr>';
+  } else {
+    payBody.innerHTML = transactions.map(t => `
+      <tr>
+        <td class="mono">${t.id || '—'}</td>
+        <td>${escHtml(t.customer_id || '—')}</td>
+        <td class="mono">${fmtDate(t.date)}</td>
+        <td class="mono">${t.payment_method || '—'}</td>
+        <td class="text-right mono">${fmt(t.amount, t.currency_code)}</td>
+      </tr>
+    `).join('');
+  }
+
+  // --- Dunning/open table ---
+  const dunBody = document.getElementById('dunningBody');
+  const allOpen = [...openInvoices].sort((a, b) => (b.amount_due || 0) - (a.amount_due || 0));
+  if (allOpen.length === 0) {
+    dunBody.innerHTML = '<tr><td colspan="5" class="empty">No outstanding invoices 🎉</td></tr>';
+  } else {
+    dunBody.innerHTML = allOpen.map(inv => `
+      <tr>
+        <td class="mono">${inv.id || '—'}</td>
+        <td>${escHtml(inv.billing_address?.first_name || inv.customer_id || '—')}</td>
+        <td class="mono">${fmtDate(inv.due_date)}</td>
+        <td>${badgeHtml(inv.status)}</td>
+        <td class="text-right mono">${fmt(inv.amount_due, inv.currency_code)}</td>
+      </tr>
+    `).join('');
+  }
+
+  document.getElementById('timestamp').textContent =
+    `Generated ${new Date().toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })}`;
+
+  document.getElementById('reportOutput').style.display = 'block';
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function setLoading(on) {
+  document.getElementById('loading').className = 'loading-overlay' + (on ? ' visible' : '');
+  document.getElementById('runBtn').disabled = on;
+  if (on) document.getElementById('reportOutput').style.display = 'none';
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorBanner');
+  el.textContent = msg;
+  el.classList.add('visible');
+}
+
+function hideError() {
+  document.getElementById('errorBanner').classList.remove('visible');
+}
+</script>
+</body>
+</html>
